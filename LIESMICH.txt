@@ -1,0 +1,31 @@
+SoLei-Punktekonto – eigenständige App (ohne Server, ohne Cloud)
+
+DATENSCHUTZ
+- Die App besteht nur aus diesen Dateien. Sie sendet keine Daten ins Internet.
+- Alle Eingaben werden ausschließlich im Browser-Speicher DEINES Geräts abgelegt.
+- Übertragung auf den PC / Weitergabe: "Klasse" -> "Sicherung senden …" (E-Mail, Messenger,
+  AirDrop, Nearby Share, USB ...) und am Zielgerät "Sicherung einspielen". Pro Klasse gilt der
+  neuere Stand - bitte nicht gleichzeitig auf zwei Geräten dieselbe Klasse ändern.
+- Am PC (Chrome/Edge) kann unter "Klasse" eine Datei gewählt werden, in die jede Änderung
+  automatisch geschrieben wird (z. B. in einem Ordner der Schul-Cloud).
+- Für Auswertungen: "Übersicht" -> "Excel speichern" bzw. "Excel senden …".
+- Handy sperren (PIN/Biometrie) und die Datei-Sicherungen nur verschlüsselt/dienstlich ablegen.
+
+INSTALLATION AUF DEM HANDY (empfohlen: als Web-App)
+Die App muss einmal von einer https-Adresse geladen werden, damit sie sich installieren lässt
+und danach offline läuft. Dafür genügt ein statischer Webspace, auf dem NUR diese Dateien
+liegen (z. B. GitHub Pages, Netlify Drop oder der Webspace der Schule).
+Es werden dort nie Schülerdaten gespeichert – nur der Programmcode.
+1. Alle Dateien dieses Ordners auf den Webspace hochladen.
+2. Adresse am Handy im Browser öffnen.
+3. Android (Chrome): Menü -> "App installieren" / "Zum Startbildschirm".
+   iPhone (Safari): Teilen -> "Zum Home-Bildschirm".
+4. Danach funktioniert sie ohne Internet.
+
+ALTERNATIVE OHNE WEBSPACE
+index.html (mit den anderen Dateien im selben Ordner) auf das Handy kopieren und im Browser öffnen.
+Das geht, aber der Browser behält lokale Dateien nicht immer zuverlässig. Dann regelmäßig sichern.
+
+WICHTIG
+- Browserdaten nicht löschen ("Website-Daten löschen") – sonst sind die Eingaben weg. Regelmäßig sichern.
+- Pro Gerät und Browser gibt es einen eigenen Datenbestand.
