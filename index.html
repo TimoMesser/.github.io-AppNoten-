@@ -28,6 +28,22 @@ header h1{font-size:16px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text
 #status{font-size:11px;color:var(--mute)}
 .bak{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--v2);color:var(--v2t);padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px}
 .bak span{flex:1;min-width:160px}.bak button{min-height:40px}
+#print{display:none}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  html,body{background:#fff!important;color:#000;padding:0;font-size:10pt}
+  header,nav,#bak,#main{display:none!important}
+  #print{display:block}
+  #print h1{font-size:15pt;margin:0 0 2mm}
+  #print .meta{font-size:9pt;margin-bottom:3mm}
+  #print table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  #print th,#print td{border:1px solid #444;padding:1.2mm 1.5mm;text-align:center;vertical-align:top}
+  #print th{background:#e8ecf5;font-size:8.5pt}
+  #print td.l,#print th.l{text-align:left}
+  #print td.nt{text-align:left;font-size:8pt;width:30%}
+  #print tr{break-inside:avoid}
+  #print .key{font-size:8pt;margin-top:3mm}
+}
 select,input,textarea,button{font:inherit;color:inherit}
 select,input[type=date],input[type=text],input[type=number],textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;max-width:100%}
 textarea{width:100%;min-height:110px}
@@ -98,6 +114,7 @@ h2{font-size:15px;margin:18px 0 8px}
 </header>
 <div id="bak" class="bak hidden"><span id="baktext"></span><button class="primary" id="bakbtn">Jetzt sichern</button></div>
 <main id="main"></main>
+<div id="print"></div>
 <datalist id="dslist"></datalist>
 <nav>
   <button data-tab="stunde"><i>✎</i>Stunde</button>
@@ -243,12 +260,12 @@ function stats(c,sid){
   const hasSet=st.set!=null&&st.set!==""&&c.setMax>0;const bonus=+st.bonus||0;
   const setPct=hasSet?Math.min(100,(+st.set+bonus)/c.setMax*100):null;
   const w=(c.wSolei??50)/100;
-  let gpct=null;
+  let gpct=null;const gotPts=catSum+(hasSet?+st.set:0)+bonus,maxPts=catMax+(hasSet?c.setMax:0);
   if((c.wMode||"punkte")==="punkte"){
-    const got=catSum+(hasSet?+st.set:0)+bonus,max=catMax+(hasSet?c.setMax:0);
+    const got=gotPts,max=maxPts;
     if(n||hasSet)gpct=max>0?Math.min(100,got/max*100):null;
   }else if(pct!=null&&setPct!=null)gpct=w*pct+(1-w)*setPct;else if(pct!=null)gpct=pct;else if(setPct!=null)gpct=setPct;
-  return{n,t,avg,pct,grade:pct!=null?gradeFromPct(pct):"–",sum,cnt,tm,rows,cat,catSum,catMax,kp,setPct,gpct,ggrade:gpct==null?"–":gradeFromPct(gpct),complete:pct!=null&&setPct!=null};
+  return{n,t,avg,pct,grade:pct!=null?gradeFromPct(pct):"–",sum,cnt,tm,gotPts,maxPts,hasSet,bonus,rows,cat,catSum,catMax,kp,setPct,gpct,ggrade:gpct==null?"–":gradeFromPct(gpct),complete:pct!=null&&setPct!=null};
 }
 const gClass=g=>{const v=parseInt(g);return isNaN(v)?"":(v<=1?"c3":v===2?"c3":v===3?"c2":v===4?"c1":"c0")};
 function armed(btn,label,fn){let a=false,tm;btn.addEventListener("click",()=>{if(!a){a=true;btn.classList.add("armed");btn.dataset.o=btn.textContent;btn.textContent="Sicher? Nochmal tippen";tm=setTimeout(()=>{a=false;btn.classList.remove("armed");btn.textContent=btn.dataset.o},3000)}else{clearTimeout(tm);fn()}})}
@@ -354,6 +371,8 @@ function viewUebersicht(root){
     $("select",{onchange:e=>{ui.sort=e.target.value;saveUi();render()}},
       [["name","Sortiert nach Name"],["best","Beste zuerst"],["worst","Schwächste zuerst"]].map(([v,t])=>$("option",{value:v,selected:ui.sort===v?"selected":false,text:t}))),
     $("button",{class:beam?"primary":"",text:beam?"Beamer-Ansicht beenden":"Beamer-Ansicht",onclick:()=>{beam=!beam;render()}}),
+    $("button",{text:"Drucken",onclick:()=>printOverview(c,true)}),
+    $("button",{text:"Drucken ohne Notizen",onclick:()=>printOverview(c,false)}),
     $("button",{text:"Excel speichern",onclick:()=>exportXlsx(c)}),
     $("button",{text:"Excel senden …",onclick:()=>exportXlsx(c,true)}),
     $("button",{text:"CSV",onclick:()=>exportCsv(c)})));
@@ -404,6 +423,36 @@ function viewUebersicht(root){
   const kt=$("table",{style:"width:100%;margin-top:8px;border-collapse:collapse;font-variant-numeric:tabular-nums"});
   keyRows().forEach(([g,lo,hi])=>kt.append($("tr",{},$("td",{style:"padding:3px 4px"},$("span",{class:"note "+gClass(g),text:g})),$("td",{style:"text-align:right;padding:3px 4px",text:lo===hi?lo+" %":lo+" – "+hi+" %"}))));
   key.append(kt);root.append(key);
+}
+function printOverview(c,withNotes){
+  const P=document.getElementById("print");P.textContent="";
+  const kp=c.catPts||6;
+  const range=(ui.from||ui.to)?" · Zeitraum "+(ui.from?fmtDate(ui.from)+ui.from.slice(0,4):"Beginn")+" bis "+(ui.to?fmtDate(ui.to)+ui.to.slice(0,4):"heute"):"";
+  const nLess=c.lessons.filter(l=>(!ui.from||l.date>=ui.from)&&(!ui.to||l.date<=ui.to)).length;
+  P.append($("h1",{text:"SoLei-Punktekonto · Klasse "+c.name+(c.subject?" · "+c.subject:"")}),
+    $("div",{class:"meta",text:"Stand "+fmtDate(todayStr())+todayStr().slice(0,4)+" · "+nLess+" Stunden"+range+" · SoLei je Kategorie umgerechnet auf "+kp+" Punkte"+(c.setMax?" · Set max. "+c.setMax:"")}));
+  const head=["Kürzel",...CRIT.map(([k,L,N])=>N+" /"+kp),"SoLei","Set"+(c.setMax?" /"+c.setMax:""),"Zusatz","Summe","%","Note","krank"];
+  if(withNotes)head.push("Notizen");
+  const tb=$("table");
+  tb.append($("tr",{},head.map((h,i)=>$("th",{class:i===0||h==="Notizen"?"l":"",text:h}))));
+  c.students.slice().sort((a,b)=>a.name.localeCompare(b.name,"de")).forEach(st=>{
+    const x=stats(c,st.id);
+    const ab=c.lessons.filter(l=>(!ui.from||l.date>=ui.from)&&(!ui.to||l.date<=ui.to)&&((l.scores||{})[st.id]||{}).abs).length;
+    const cells=[$("td",{class:"l",style:"font-weight:700",text:st.name}),
+      ...CRIT.map(([k])=>$("td",{text:x.cat[k]==null?"–":String(x.cat[k])})),
+      $("td",{text:x.catMax?x.catSum+"/"+x.catMax:"–"}),
+      $("td",{text:x.hasSet?String(st.set):"–"}),
+      $("td",{text:x.bonus?"+"+x.bonus:""}),
+      $("td",{style:"font-weight:700",text:x.maxPts?x.gotPts+"/"+x.maxPts:"–"}),
+      $("td",{text:x.gpct==null?"–":fmt(x.gpct)}),
+      $("td",{style:"font-weight:700",text:x.ggrade}),
+      $("td",{text:ab?String(ab):""})];
+    if(withNotes)cells.push($("td",{class:"nt",text:c.lessons.filter(l=>l.notes&&l.notes[st.id]).map(l=>fmtDate(l.date)+" "+l.notes[st.id]).join(" · ")}));
+    tb.append($("tr",{},cells));
+  });
+  P.append(tb);
+  P.append($("div",{class:"key",text:"Summe = SoLei + Set + Zusatzpunkte (bisher mögliche Punkte). „–“ = noch nicht bewertet. krank = Stunden ohne Wertung, kein Abzug. Notenschlüssel BFS: "+KEYBFS.map(([g,lo,hi])=>g+": "+lo+"–"+hi).join(" · ")}));
+  setTimeout(()=>{try{window.print()}catch(e){setStatus("Drucken nicht möglich")}},50);
 }
 async function exportCsv(c){
   const head=["Nr.","Name","Stunden","Punkte gesamt","Max. Punkte","Prozent","Ø pro Stunde","Note SoLei","Zeit (Blatt)","Material (Blatt)","Arbeit (Blatt)","Sozial (Blatt)","Mündlich (Blatt)","Set-Punkte","Set %","Gesamt %","Gesamtnote"];
@@ -464,7 +513,15 @@ function viewKlasse(root){
   root.append($("h2",{text:"Neue Klasse"}),$("div",{class:"bar"},nn,ns,$("button",{class:"primary",text:"Anlegen",onclick:()=>{
     const name=nn.value.trim();if(!name)return;
     const k={id:uid(),name,subject:ns.value.trim(),students:[],lessons:[]};classes[k.id]=k;ui.classId=k.id;ui.lessonId=null;touch(k.id);saveUi();render()}})));
-  if(!c)return;
+  if(!c){
+    const fin0=$("input",{type:"file",accept:".json,application/json",class:"hidden",onchange:async e=>{
+      const f=e.target.files[0];if(!f)return;
+      try{mergeImport(JSON.parse(await f.text()));lastBak=0;markBak()}catch(err){setStatus("Datei nicht lesbar")}e.target.value=""}});
+    root.append($("h2",{text:"Oder: vorhandene Sicherung einspielen"}),
+      $("p",{class:"muted",text:"Zum Beispiel die neueste Datei aus deinem OneDrive-Ordner, wenn du die Klasse schon auf einem anderen Gerät angelegt hast."}),
+      $("div",{class:"bar"},fin0,$("button",{class:"primary",text:"Sicherung einspielen",onclick:()=>fin0.click()})));
+    return;
+  }
   root.append($("h2",{text:"Lernende – "+c.name}),
     $("p",{class:"muted",text:"Datenschutz: Bitte nur Kürzel eintragen (z. B. „AK“ oder Vorname + Initial), keine vollen Namen."}));
   const ta=$("textarea",{placeholder:"Kürzel einfügen, eines pro Zeile"});
@@ -533,6 +590,7 @@ function viewKlasse(root){
     }
     box.append(bar);root.append(box);
   }
+  root.append($("p",{class:"muted",style:"margin-top:18px",text:"App-Version 2.5 (Dezember 2026)"}));
   const dc=$("button",{class:"danger",text:"Klasse samt allen Daten löschen"});
   armed(dc,"",()=>{removeClass(c.id);ui.classId=null;ensureSel();saveUi();render()});
   root.append(dc);
