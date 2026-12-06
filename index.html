@@ -26,8 +26,10 @@ body{padding-bottom:84px}
 header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 12px;display:flex;gap:8px;align-items:center}
 header h1{font-size:16px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #status{font-size:11px;color:var(--mute)}
+.bak{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--v2);color:var(--v2t);padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px}
+.bak span{flex:1;min-width:160px}.bak button{min-height:40px}
 select,input,textarea,button{font:inherit;color:inherit}
-select,input[type=date],input[type=text],textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;max-width:100%}
+select,input[type=date],input[type=text],input[type=number],textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;max-width:100%}
 textarea{width:100%;min-height:110px}
 button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;min-height:44px;cursor:pointer}
 button.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:600}
@@ -45,7 +47,9 @@ main{max-width:760px;margin:0 auto;padding:12px}
 .tot small{color:var(--mute);font-weight:400}
 .chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .chip{min-height:52px;padding:4px 0;border-radius:12px;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;user-select:none;touch-action:manipulation}
-.chip span{font-size:11px;opacity:.75}
+.chip span{font-size:12px;opacity:.8}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.pick button.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:600}
+.note-li{font-size:13px;margin-top:4px}
 .chip b{font-size:22px}
 .c3{background:var(--v3);color:var(--v3t)}.c2{background:var(--v2);color:var(--v2t)}
 .c1{background:var(--v1);color:var(--v1t)}.c0{background:var(--v0);color:var(--v0t)}
@@ -57,7 +61,15 @@ nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px
 nav button{flex:1;border:0;border-radius:0;min-height:60px;background:none;color:var(--mute);font-size:13px}
 nav button.on{color:var(--brand);font-weight:700}
 nav button i{display:block;font-style:normal;font-size:20px}
-.ov{display:grid;grid-template-columns:1fr 48px 62px 58px 52px;gap:6px;align-items:center}
+.ov{display:grid;grid-template-columns:minmax(0,1fr) 40px 58px 50px 62px 46px;gap:6px;align-items:center}
+@media(max-width:420px){.ov{grid-template-columns:minmax(0,1fr) 52px 44px 56px 44px}.ov .xs{display:none}}
+.beam{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.beam .card{padding:14px 16px;margin:0}
+.beam .k{font-size:26px;font-weight:800}
+.beam .bp{height:18px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:10px}
+.beam .bp i{display:block;height:100%;background:var(--brand)}
+.beam .pc{float:right;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+body.beamon main{max-width:none}
 .ov.head{font-size:11px;color:var(--mute);padding:0 12px 4px}
 .ov .num{text-align:right;font-variant-numeric:tabular-nums}
 .note{display:inline-block;min-width:34px;text-align:center;border-radius:8px;padding:2px 6px;font-weight:700}
@@ -84,7 +96,9 @@ h2{font-size:15px;margin:18px 0 8px}
   <h1 id="title">SoLei-Punktekonto</h1>
   <span id="status"></span>
 </header>
+<div id="bak" class="bak hidden"><span id="baktext"></span><button class="primary" id="bakbtn">Jetzt sichern</button></div>
 <main id="main"></main>
+<datalist id="dslist"></datalist>
 <nav>
   <button data-tab="stunde"><i>✎</i>Stunde</button>
   <button data-tab="uebersicht"><i>▤</i>Übersicht</button>
@@ -95,33 +109,20 @@ h2{font-size:15px;margin:18px 0 8px}
 (function(){
 "use strict";
 const CRIT=[["z","Z","Zeitmanagement"],["m","M","Material/Medien"],["a","A","Arbeitsergebnisse"],["s","S","Sozialkompetenz"],["b","B","Mündl. Beteiligung"]];
-const DEF={z:3,m:3,a:3,s:3,b:0};
-// Notenschlüssel (Prozent, ganzzahlig gerundet); Tendenzen teilen jede Note in gleich große Drittel
-const BANDS=[[1,87,100],[2,73,86],[3,59,72],[4,45,58],[5,21,44],[6,0,20]];
+const DEF={z:3,m:3,a:3,s:3,b:3};
+const DEFOLD={z:3,m:3,a:3,s:3,b:0};
+const critsOf=l=>(l.crit&&l.crit.length)?l.crit:CRIT.map(x=>x[0]);
+const cname=k=>(CRIT.find(x=>x[0]===k)||[k,k,k])[2];
+// Notenschlüssel BFS (Prozent auf ganze Zahl gerundet): [Note, von %, bis %]
+const KEYBFS=[["1",94,100],["1,3",89,93],["1,7",86,88],["2",82,85],["2,3",78,81],["2,7",73,77],["3",68,72],["3,3",63,67],["3,7",57,62],["4",51,56],["4,3",45,50],["4,7",38,44],["5",31,37],["5,3",24,30],["6",0,23]];
 function gradeFromPct(p){
   const r=Math.round(p);
-  for(const[g,lo,hi]of BANDS){
-    if(r<lo||r>hi)continue;
-    const w=hi-lo+1;
-    if(g===6)return"6";
-    if(g===1)return r>=Math.ceil(lo+w/2)?"1":"1−";
-    if(r>=Math.ceil(lo+2*w/3))return g+"+";
-    if(r>=Math.ceil(lo+w/3))return""+g;
-    return g+"−";
-  }
-  return r>100?"1":"6";
+  for(const[g,lo,hi]of KEYBFS)if(r>=lo)return g;
+  return"6";
 }
-function keyRows(){
-  const out=[];
-  for(const[g,lo,hi]of BANDS){
-    const w=hi-lo+1;
-    if(g===6){out.push(["6",lo,hi]);continue}
-    if(g===1){const m=Math.ceil(lo+w/2);out.push(["1",m,hi],["1−",lo,m-1]);continue}
-    const a=Math.ceil(lo+w/3),b=Math.ceil(lo+2*w/3);
-    out.push([g+"+",b,hi],[""+g,a,b-1],[g+"−",lo,a-1]);
-  }
-  return out;
-}
+const keyRows=()=>KEYBFS;
+// Doppelstunden der Einheit „Mängel“ (Vorschläge für die Notiz)
+const DSLIST=["DS 1 · Einstieg","DS 2 · Mängelarten / Mängelprotokoll","DS 3 · Vorrangige Rechte","DS 4 · Nachrangige Rechte","DS 5 · Lieferverzug, Mail an die GL","DS 6 · Exit Game, Reflexion, Abgabe"];
 const uid=()=>Math.random().toString(36).slice(2,9);
 const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fmtDate=s=>{if(!s)return"";const[p,m,d]=s.split("-");return d+"."+m+"."};
@@ -132,14 +133,17 @@ const $=(t,a,...k)=>{const e=document.createElement(t);for(const x in(a||{})){if
 let classes={};            // id -> class
 let ui={tab:"stunde",classId:null,lessonId:null,open:{},from:"",to:"",sort:"name"};
 try{const u=JSON.parse(localStorage.getItem("solei-ui")||"{}");Object.assign(ui,u)}catch(e){}
-let creating=false,newDate="";
+let creating=false,newDate="",beam=false,newCrit=null;
+const undo=[];
+function snap(l){undo.push({id:l.id,scores:JSON.stringify(l.scores||{})});if(undo.length>40)undo.shift()}
 const saveUi=()=>{try{localStorage.setItem("solei-ui",JSON.stringify(ui))}catch(e){}};
 
 // ---------- persistence (nur lokal auf diesem Gerät) ----------
 const KEY="solei-data";
 function lsSave(){
   try{localStorage.setItem(KEY,JSON.stringify(classes));setStatus("Lokal gespeichert")}catch(e){setStatus("Speichern fehlgeschlagen!")}
-  if(fh)fileWrite().then(ok=>setStatus(ok?"Lokal + Datei gesichert":"Lokal gespeichert · Datei getrennt"));
+  if(fh)fileWrite().then(ok=>{setStatus(ok?"Lokal + Datei gesichert":"Lokal gespeichert · Datei getrennt");if(ok)markBak()});
+  updBanner();
 }
 // ----- Verbindung zu einer Datei auf dem PC (Chrome/Edge am Computer) -----
 let fh=null;
@@ -152,21 +156,52 @@ async function fileWrite(){
     const w=await fh.createWritable();await w.write(JSON.stringify({v:1,classes},null,1));await w.close();return true}catch(e){return false}
 }
 function mergeImport(d){
-  let n=0;
+  let n=0,nl=0;
+  const mergeList=(a,b,del)=>{const out=[];const ids=new Set([...a.map(x=>x.id),...b.map(x=>x.id)]);
+    ids.forEach(id=>{if(del.has(id))return;const x=a.find(y=>y.id===id),y=b.find(z=>z.id===id);
+      if(x&&y){if((y.mod||0)>(x.mod||0)){out.push(y);nl++}else out.push(x)}else if(y){out.push(y);nl++}else out.push(x)});
+    return out};
   Object.values((d&&d.classes)||{}).forEach(k=>{
     if(!(k&&k.id&&Array.isArray(k.students)&&Array.isArray(k.lessons)))return;
-    const o=classes[k.id];if(!o||(k.mod||0)>(o.mod||0)){classes[k.id]=k;n++}});
-  lsSave();ensureSel();render();setStatus(n+" Klasse(n) übernommen (neuere Stände)");
+    const o=classes[k.id];
+    if(!o){classes[k.id]=k;n++;nl+=k.lessons.length;return}
+    const del=new Set([...(o.del||[]),...(k.del||[])]);
+    const base=(k.mod||0)>(o.mod||0)?Object.assign({},k):Object.assign({},o);
+    const keepOrder=o.students.map(x=>x.id);
+    base.students=mergeList(o.students,k.students,del).sort((x,y)=>{const i=keepOrder.indexOf(x.id),j=keepOrder.indexOf(y.id);return(i<0?1e9:i)-(j<0?1e9:j)});
+    base.lessons=mergeList(o.lessons,k.lessons,del);
+    base.del=[...del];base.mod=Math.max(o.mod||0,k.mod||0);
+    classes[k.id]=base;n++});
+  lsSave();ensureSel();render();setStatus(n+" Klasse(n) abgeglichen, "+nl+" neuere Einträge übernommen");
 }
 async function shareFile(name,data,type){
   try{const f=new File([data],name,{type});
-    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return true}
-  }catch(e){if(e&&e.name==="AbortError")return true}
-  saveFile(name,data,type);return false;
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return"shared"}
+  }catch(e){if(e&&e.name==="AbortError")return"abort"}
+  saveFile(name,data,type);return"saved";
+}
+// ----- Sicherungserinnerung -----
+let lastBak=0;try{lastBak=+localStorage.getItem("solei-bak")||0}catch(e){}
+const lastMod=()=>Math.max(0,...Object.values(classes).map(c=>c.mod||0));
+const hm=t=>{const d=new Date(t);return fmtDate(todayStr2(d))+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+const todayStr2=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+function markBak(){lastBak=Date.now();try{localStorage.setItem("solei-bak",String(lastBak))}catch(e){}updBanner()}
+function updBanner(){
+  const el=document.getElementById("bak");if(!el)return;
+  const m=lastMod(),show=m>lastBak&&Object.keys(classes).length>0;
+  el.classList.toggle("hidden",!show);
+  if(show)document.getElementById("baktext").textContent="Noch nicht gesichert"+(lastBak?" (letzte Sicherung: "+hm(lastBak)+")":"")+". Am Ende der Stunde bitte in OneDrive sichern.";
+}
+const bakName=()=>{const d=new Date();return"SoLei_Sicherung_"+todayStr2(d)+"_"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+".json"};
+async function backupNow(download){
+  const data=JSON.stringify({v:1,classes},null,1);
+  if(download){saveFile(bakName(),data,"application/json");markBak();setStatus("Sicherung gespeichert");return}
+  const r=await shareFile(bakName(),data,"application/json");
+  if(r!=="abort"){markBak();setStatus("Sicherung erstellt")}
 }
 const setStatus=t=>document.getElementById("status").textContent=t;
 let timer=null;
-function touch(id){if(classes[id])classes[id].mod=Date.now();clearTimeout(timer);setStatus("…");timer=setTimeout(lsSave,300)}
+function touch(id,o){const now=Date.now();if(o)o.mod=now;if(classes[id])classes[id].mod=now;clearTimeout(timer);setStatus("…");timer=setTimeout(lsSave,300)}
 function removeClass(id){delete classes[id];lsSave()}
 function init(){
   try{classes=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){classes={}}
@@ -192,14 +227,28 @@ function ensureSel(){
     if(!c.lessons.find(l=>l.id===ui.lessonId))ui.lessonId=c.lessons.length?c.lessons[c.lessons.length-1].id:null;
   }else ui.lessonId=null;
 }
-const sc=(l,sid)=>Object.assign({},DEF,(l.scores&&l.scores[sid])||{});
-const total=s=>s.z+s.m+s.a+s.s+s.b;
+const sc=(l,sid)=>Object.assign({},l.crit?DEF:DEFOLD,(l.scores&&l.scores[sid])||{});
+const total=(s,l)=>critsOf(l).reduce((a,k)=>a+s[k],0);
+const lmax=l=>critsOf(l).length*3;
 function stats(c,sid){
   const ls=c.lessons.filter(l=>(!ui.from||l.date>=ui.from)&&(!ui.to||l.date<=ui.to)&&!((l.scores&&l.scores[sid])||{}).abs);
-  const n=ls.length;const sum={z:0,m:0,a:0,s:0,b:0};let t=0;
-  const rows=ls.map(l=>{const s=sc(l,sid);CRIT.forEach(([k])=>sum[k]+=s[k]);t+=total(s);return{date:l.date,s,t:total(s)}});
+  const n=ls.length;const sum={z:0,m:0,a:0,s:0,b:0},cnt={z:0,m:0,a:0,s:0,b:0};let t=0,tm=0;
+  const rows=ls.map(l=>{const s=sc(l,sid);const ks=critsOf(l);ks.forEach(k=>{sum[k]+=s[k];cnt[k]++});const lt=total(s,l);t+=lt;tm+=lmax(l);return{date:l.date,s,ks,t:lt,m:lmax(l)}});
   const avg=n?t/n:null;
-  return{n,t,avg,pct:n?t/(n*15)*100:null,grade:n?gradeFromPct(t/(n*15)*100):"–",sum,rows};
+  const pct=tm?t/tm*100:null;
+  const st=(c.students.find(x=>x.id===sid))||{};
+  const kp=c.catPts||6;const cat={};let catSum=0;
+  let catMax=0;
+  CRIT.forEach(([k])=>{cat[k]=cnt[k]?Math.round(sum[k]/(cnt[k]*3)*kp):null;catSum+=cat[k]||0;if(cnt[k])catMax+=kp});
+  const hasSet=st.set!=null&&st.set!==""&&c.setMax>0;const bonus=+st.bonus||0;
+  const setPct=hasSet?Math.min(100,(+st.set+bonus)/c.setMax*100):null;
+  const w=(c.wSolei??50)/100;
+  let gpct=null;
+  if((c.wMode||"punkte")==="punkte"){
+    const got=catSum+(hasSet?+st.set:0)+bonus,max=catMax+(hasSet?c.setMax:0);
+    if(n||hasSet)gpct=max>0?Math.min(100,got/max*100):null;
+  }else if(pct!=null&&setPct!=null)gpct=w*pct+(1-w)*setPct;else if(pct!=null)gpct=pct;else if(setPct!=null)gpct=setPct;
+  return{n,t,avg,pct,grade:pct!=null?gradeFromPct(pct):"–",sum,cnt,tm,rows,cat,catSum,catMax,kp,setPct,gpct,ggrade:gpct==null?"–":gradeFromPct(gpct),complete:pct!=null&&setPct!=null};
 }
 const gClass=g=>{const v=parseInt(g);return isNaN(v)?"":(v<=1?"c3":v===2?"c3":v===3?"c2":v===4?"c1":"c0")};
 function armed(btn,label,fn){let a=false,tm;btn.addEventListener("click",()=>{if(!a){a=true;btn.classList.add("armed");btn.dataset.o=btn.textContent;btn.textContent="Sicher? Nochmal tippen";tm=setTimeout(()=>{a=false;btn.classList.remove("armed");btn.textContent=btn.dataset.o},3000)}else{clearTimeout(tm);fn()}})}
@@ -220,62 +269,76 @@ function viewStunde(root){
   const bar2=$("div",{class:"bar"});
   if(c.lessons.length){
     bar2.append($("select",{class:"grow",onchange:e=>{ui.lessonId=e.target.value;saveUi();render()}},
-      c.lessons.slice().reverse().map(l=>$("option",{value:l.id,selected:l.id===ui.lessonId?"selected":false,text:fmtDate(l.date)+"."+l.date.slice(0,4)+(l.note?" – "+l.note:"")}))));
+      c.lessons.slice().reverse().map(l=>$("option",{value:l.id,selected:l.id===ui.lessonId?"selected":false,text:fmtDate(l.date)+l.date.slice(0,4)+(l.note?" – "+l.note:"")}))));
   }
   bar2.append($("button",{class:"primary",text:"+ Neue Stunde",onclick:()=>{creating=true;newDate=todayStr();render()}}));
   root.append(bar2);
   if(creating){
+    if(!newCrit){const used={};CRIT.forEach(([k])=>used[k]=0);c.lessons.forEach(l=>{if(l.crit)l.crit.forEach(k=>used[k]++)});
+      newCrit=CRIT.map(x=>x[0]).sort((a,b)=>used[a]-used[b]||CRIT.findIndex(x=>x[0]===a)-CRIT.findIndex(x=>x[0]===b)).slice(0,2)}
+    const pick=$("div",{class:"pick"},CRIT.map(([k,L,N])=>$("button",{class:newCrit.includes(k)?"on":"",text:N,onclick:()=>{
+      if(newCrit.includes(k)){if(newCrit.length>1)newCrit=newCrit.filter(x=>x!==k)}else{newCrit.push(k);if(newCrit.length>2)newCrit.shift()}render()}})));
     const di=$("input",{type:"date",value:newDate,onchange:e=>{newDate=e.target.value}});
-    const ni=$("input",{type:"text",class:"grow",placeholder:"Notiz / Thema (optional)"});
+    const ni=$("input",{type:"text",class:"grow",placeholder:"Notiz / Thema (optional)",list:"dslist",value:DSLIST[c.lessons.length]||""});
     root.append($("div",{class:"card"},
       $("div",{class:"muted",style:"margin-bottom:6px",text:"Datum der neuen Stunde"}),
       $("div",{class:"bar"},di,ni),
+      $("div",{class:"muted",style:"margin:4px 0 6px",text:"Diese Stunde bewerte ich (2 Kategorien, Vorschlag: bisher am seltensten bewertet):"}),pick,
       $("div",{class:"bar",style:"margin:0"},
         $("button",{class:"primary",text:"Stunde anlegen",onclick:()=>{
           const d=di.value||todayStr();
-          const l={id:uid(),date:d,note:ni.value.trim(),scores:{}};
-          c.lessons.push(l);ui.lessonId=l.id;creating=false;touch(c.id);saveUi();render()}}),
-        $("button",{text:"Abbrechen",onclick:()=>{creating=false;render()}}))));
+          const l={id:uid(),date:d,note:ni.value.trim(),crit:CRIT.map(x=>x[0]).filter(k=>newCrit.includes(k)),scores:{},notes:{}};
+          c.lessons.push(l);ui.lessonId=l.id;creating=false;newCrit=null;touch(c.id,l);saveUi();render()}}),
+        $("button",{text:"Abbrechen",onclick:()=>{creating=false;newCrit=null;render()}}))));
   }
   const l=lessonOf(c);
   if(!l){root.append($("div",{class:"empty",text:"Noch keine Stunde. Tippe auf „+ Neue Stunde“."}));return}
   if(!c.students.length){root.append($("div",{class:"empty",text:"Noch keine Lernenden. Füge sie unter „Klasse“ hinzu."}));return}
   root.append($("div",{class:"bar"},
-    $("input",{type:"date",value:l.date,onchange:e=>{if(e.target.value){l.date=e.target.value;touch(c.id);ensureSel();render()}}}),
-    $("input",{type:"text",class:"grow",placeholder:"Notiz (z. B. Thema)",value:l.note||"",onchange:e=>{l.note=e.target.value;touch(c.id)}})
+    $("input",{type:"date",value:l.date,onchange:e=>{if(e.target.value){l.date=e.target.value;touch(c.id,l);ensureSel();render()}}}),
+    $("input",{type:"text",class:"grow",list:"dslist",placeholder:"Notiz (z. B. Thema)",value:l.note||"",onchange:e=>{l.note=e.target.value;touch(c.id,l)}})
   ));
-  root.append($("div",{class:"legend"},$("b",{text:"Antippen = Wert ändern. "}),
-    "Z/M/A/S starten bei 3 und zählen beim Tippen runter (3→2→1→0). B startet bei 0 und zählt hoch. ",
-    CRIT.map(([k,L,N])=>L+" = "+N).join(" · ")));
+  const canUndo=undo.some(u=>u.id===l.id);
+  root.append($("div",{class:"bar"},$("button",{id:"undoBtn",text:"↶ Rückgängig",disabled:canUndo?false:"disabled",onclick:()=>{
+    for(let i=undo.length-1;i>=0;i--)if(undo[i].id===l.id){l.scores=JSON.parse(undo[i].scores);undo.splice(i,1);touch(c.id,l);render();setStatus("Letzte Änderung zurückgenommen");return}}})));
+  root.append($("div",{class:"legend"},$("b",{text:"Bewertet: "+critsOf(l).map(cname).join(" und ")+". "}),
+    "Alle starten mit 3 Punkten. Antippen zieht 1 Punkt ab (3→2→1→0→3). „krank“ = zählt nicht, kein Abzug. „Notiz“ für Besonderes."));
   const list=$("div");
   c.students.forEach(st=>list.append(studentRow(c,l,st)));
   root.append(list);
-  const foot=$("div",{class:"bar"},
-    $("button",{text:"Alle auf Standard (3·3·3·3·0)",onclick:()=>{l.scores={};touch(c.id);render()}}),
-    (()=>{const b=$("button",{class:"danger",text:"Stunde löschen"});armed(b,"",()=>{c.lessons=c.lessons.filter(x=>x.id!==l.id);ui.lessonId=null;ensureSel();touch(c.id);saveUi();render()});return b})());
+  const std=$("button",{text:"Alle wieder auf volle Punkte"});
+  armed(std,"",()=>{snap(l);l.scores={};touch(c.id,l);render()});
+  const foot=$("div",{class:"bar"},std,
+    (()=>{const b=$("button",{class:"danger",text:"Stunde löschen"});armed(b,"",()=>{c.lessons=c.lessons.filter(x=>x.id!==l.id);(c.del=c.del||[]).push(l.id);ui.lessonId=null;ensureSel();touch(c.id);saveUi();render()});return b})());
   root.append(foot);
 }
 function studentRow(c,l,st){
-  const s=sc(l,st.id);
+  const s=sc(l,st.id);const ks=critsOf(l);
   const card=$("div",{class:"card"+(s.abs?" absent":"")});
-  const t=$("span",{class:"tot"});t.append(String(s.abs?"–":total(s)),$("small",{text:"/15"}));
+  const t=$("span",{class:"tot"});t.append(String(s.abs?"–":total(s,l)),$("small",{text:"/"+lmax(l)}));
+  l.notes=l.notes||{};
+  const hasNote=!!l.notes[st.id];
+  const noteIn=$("input",{type:"text",class:"grow"+(hasNote?"":" hidden"),placeholder:"Notiz, kurz und sachlich",value:l.notes[st.id]||"",onchange:e=>{
+    const v=e.target.value.trim();if(v)l.notes[st.id]=v;else delete l.notes[st.id];touch(c.id,l)}});
   card.append($("div",{class:"row-top"},
     $("span",{class:"nm",text:st.name}),t,
-    $("button",{class:"abs-btn"+(s.abs?" on":""),text:s.abs?"fehlt":"abw.",title:"Abwesend / nicht bewertet",onclick:()=>{
-      const cur=l.scores[st.id]=Object.assign({},DEF,l.scores[st.id]||{});cur.abs=!cur.abs;touch(c.id);render()}})));
-  const chips=$("div",{class:"chips"});
-  CRIT.forEach(([k,L])=>{
+    $("button",{class:"abs-btn"+(hasNote?" on":""),text:"Notiz",title:"Notiz zu dieser Stunde",onclick:e=>{noteIn.classList.toggle("hidden");if(!noteIn.classList.contains("hidden"))noteIn.focus()}}),
+    $("button",{class:"abs-btn"+(s.abs?" on":""),text:"krank",title:"Krank/abwesend: zählt nicht, kein Punktabzug",onclick:()=>{
+      snap(l);const cur=l.scores[st.id]=Object.assign({},sc(l,st.id),l.scores[st.id]||{});cur.abs=!cur.abs;touch(c.id,l);render()}})));
+  const chips=$("div",{class:"chips",style:"grid-template-columns:repeat("+ks.length+",1fr)"});
+  ks.forEach(k=>{
     const v=s[k];
-    const b=$("button",{class:"chip c"+v},$("span",{text:L}),$("b",{text:v}));
+    const b=$("button",{class:"chip c"+v},$("span",{text:ks.length<=2?cname(k):(CRIT.find(x=>x[0]===k)||[])[1]}),$("b",{text:v}));
     b.addEventListener("click",()=>{
-      const cur=l.scores[st.id]=Object.assign({},DEF,l.scores[st.id]||{});
-      cur[k]=k==="b"?(cur[k]+1)%4:(cur[k]+3)%4;
+      snap(l);const cur=l.scores[st.id]=Object.assign({},sc(l,st.id),l.scores[st.id]||{});
+      cur[k]=(cur[k]+3)%4;
       b.className="chip c"+cur[k];b.lastChild.textContent=cur[k];
-      t.firstChild.textContent=total(cur);touch(c.id);
+      t.firstChild.textContent=total(cur,l);touch(c.id,l);
+      const ub=document.getElementById("undoBtn");if(ub)ub.disabled=false;
     });
     chips.append(b);
   });
-  card.append(chips);
+  card.append(chips,$("div",{class:"bar",style:"margin:8px 0 0"},noteIn));
   return card;
 }
 
@@ -290,46 +353,63 @@ function viewUebersicht(root){
   root.append($("div",{class:"bar"},
     $("select",{onchange:e=>{ui.sort=e.target.value;saveUi();render()}},
       [["name","Sortiert nach Name"],["best","Beste zuerst"],["worst","Schwächste zuerst"]].map(([v,t])=>$("option",{value:v,selected:ui.sort===v?"selected":false,text:t}))),
+    $("button",{class:beam?"primary":"",text:beam?"Beamer-Ansicht beenden":"Beamer-Ansicht",onclick:()=>{beam=!beam;render()}}),
     $("button",{text:"Excel speichern",onclick:()=>exportXlsx(c)}),
     $("button",{text:"Excel senden …",onclick:()=>exportXlsx(c,true)}),
     $("button",{text:"CSV",onclick:()=>exportCsv(c)})));
   if(!c.students.length){root.append($("div",{class:"empty",text:"Keine Lernenden angelegt."}));return}
   const all=c.students.map(st=>({st,x:stats(c,st.id)}));
-  if(ui.sort==="best")all.sort((a,b)=>(b.x.avg??-1)-(a.x.avg??-1));
-  else if(ui.sort==="worst")all.sort((a,b)=>(a.x.avg??99)-(b.x.avg??99));
-  root.append($("div",{class:"ov head"},$("span",{text:"Name"}),$("span",{class:"num",text:"Std."}),$("span",{class:"num",text:"Punkte"}),$("span",{class:"num",text:"Prozent"}),$("span",{class:"num",text:"Note"})));
+  if(ui.sort==="best")all.sort((a,b)=>(b.x.gpct??-1)-(a.x.gpct??-1));
+  else if(ui.sort==="worst")all.sort((a,b)=>(a.x.gpct??999)-(b.x.gpct??999));
+  if(beam){
+    root.append($("p",{class:"muted",text:"SoLei-Punktekonto: Prozent der bisher möglichen Punkte. Ohne Noten, nur Kürzel."}));
+    const g=$("div",{class:"beam"});
+    all.slice().sort((a,b)=>a.st.name.localeCompare(b.st.name,"de")).forEach(({st,x})=>g.append($("div",{class:"card"},
+      $("span",{class:"pc",text:x.pct==null?"–":Math.round(x.pct)+" %"}),$("div",{class:"k",text:st.name}),
+      $("div",{class:"bp"},$("i",{style:"width:"+(x.pct||0)+"%"})))));
+    root.append(g);return;
+  }
+  root.append($("div",{class:"ov head"},$("span",{text:"Name"}),$("span",{class:"num xs",text:"Std."}),$("span",{class:"num",text:"SoLei"}),$("span",{class:"num",text:"Set"}),$("span",{class:"num",text:"Gesamt"}),$("span",{class:"num",text:"Note"})));
   all.forEach(({st,x})=>{
     const card=$("div",{class:"card",style:"cursor:pointer"});
     card.append($("div",{class:"ov"},
       $("b",{text:st.name,style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}),
-      $("span",{class:"num",text:x.n}),
-      $("span",{class:"num",text:x.n?x.t+" / "+x.n*15:"–"}),
-      $("span",{class:"num",style:"font-weight:700",text:x.pct==null?"–":fmt(x.pct)+" %"}),
-      $("span",{class:"num"},$("span",{class:"note "+gClass(x.grade),text:x.grade}))));
-    card.append($("div",{class:"bar-pct"},$("i",{style:"width:"+(x.pct||0)+"%"})));
-    card.append($("div",{class:"muted",style:"margin-top:4px;font-size:12px",text:x.pct==null?"Keine Daten":"Ø "+fmt(x.avg)+" von 15 Punkten pro Stunde"}));
-    if(ui.open[st.id]&&x.n){
+      $("span",{class:"num xs",text:x.n}),
+      $("span",{class:"num",text:x.pct==null?"–":Math.round(x.pct)+" %"}),
+      $("span",{class:"num",text:x.setPct==null?"–":Math.round(x.setPct)+" %"}),
+      $("span",{class:"num",style:"font-weight:700",text:x.gpct==null?"–":fmt(x.gpct)+" %"}),
+      $("span",{class:"num"},$("span",{class:"note "+gClass(x.ggrade),text:x.ggrade}))));
+    card.append($("div",{class:"bar-pct"},$("i",{style:"width:"+(x.gpct||0)+"%"})));
+    card.append($("div",{class:"muted",style:"margin-top:4px;font-size:12px",text:x.pct==null&&x.setPct==null?"Keine Daten":
+      (x.n?"SoLei: "+x.catSum+" von "+x.catMax+" Blatt-Punkten ("+x.t+" von "+x.tm+" in "+x.n+" Std., Note "+x.grade+")":"SoLei: noch keine Stunde")+
+      (x.complete?"":" · Gesamt bisher ohne "+(x.setPct==null?"Set":"SoLei"))}));
+    if(ui.open[st.id]){
       const d=$("div",{class:"detail"});
-      d.append($("div",{class:"crit"},CRIT.map(([k,L,N])=>$("div",{},$("small",{text:L}),$("b",{text:fmt(x.sum[k]/x.n)})))));
+      d.append($("div",{class:"crit"},CRIT.map(([k,L,N])=>$("div",{},$("small",{text:L}),$("b",{text:x.cat[k]==null?"–":x.cat[k]+" / "+x.kp}),$("small",{text:x.cnt[k]?"("+x.sum[k]+" von "+x.cnt[k]*3+")":"noch nicht bewertet"})))));
       const tb=$("table");tb.append($("tr",{},$("th",{text:"Datum"}),CRIT.map(([k,L])=>$("th",{text:L})),$("th",{text:"Σ"})));
-      x.rows.slice().reverse().forEach(r=>tb.append($("tr",{},$("td",{text:fmtDate(r.date)}),CRIT.map(([k])=>$("td",{text:r.s[k]})),$("td",{text:r.t,style:"font-weight:700"}))));
-      d.append(tb);card.append(d);
+      x.rows.slice().reverse().forEach(r=>tb.append($("tr",{},$("td",{text:fmtDate(r.date)}),CRIT.map(([k])=>$("td",{text:r.ks.includes(k)?r.s[k]:"·"})),$("td",{text:r.t+"/"+r.m,style:"font-weight:700"}))));
+      d.append(tb);
+      const nts=c.lessons.filter(l=>l.notes&&l.notes[st.id]).map(l=>fmtDate(l.date)+": "+l.notes[st.id]);
+      const ab=c.lessons.filter(l=>((l.scores||{})[st.id]||{}).abs).length;
+      if(ab)d.append($("div",{class:"note-li muted",text:"Krank/abwesend: "+ab+" Stunde(n), ohne Abzug"}));
+      if(nts.length){d.append($("div",{class:"note-li",style:"font-weight:600;margin-top:8px",text:"Notizen"}));nts.forEach(x=>d.append($("div",{class:"note-li",text:x})))}
+      card.append(d);
     }
     card.addEventListener("click",()=>{ui.open[st.id]=!ui.open[st.id];saveUi();render()});
     root.append(card);
   });
   root.append($("div",{class:"legend",style:"margin-top:12px"},
-    "Prozent = erreichte Punkte ÷ mögliche Punkte aller bisher bewerteten Stunden (abwesende zählen nicht). Die Note passt sich nach jeder Stunde automatisch an. Prozent wird für die Note auf ganze Zahlen gerundet."));
-  const key=$("details",{class:"card"},$("summary",{text:"Notenschlüssel anzeigen"}));
+    "SoLei = erreichte ÷ mögliche Punkte aller bisher bewerteten Stunden (abwesende zählen nicht). Set = (Set-Punkte + Zusatzpunkte) ÷ Höchstpunkte des Sets. "+((c.wMode||"punkte")==="punkte"?"Gesamt = alle Punkte ÷ alle möglichen Punkte, wie auf dem Papier-Punktekonto: SoLei je Kategorie auf Blatt-Punkte umgerechnet (z. B. 6) plus Set. Zusatzpunkte erhöhen nur die erreichten Punkte.":"Gesamt = SoLei "+(c.wSolei??50)+" % + Set "+(100-(c.wSolei??50))+" %.")+" Einstellbar unter „Klasse“. Fehlt ein Teil, zählt nur der andere. Prozent wird für die Note auf ganze Zahlen gerundet (Notenschlüssel BFS)."));
+  const key=$("details",{class:"card"},$("summary",{text:"Notenschlüssel BFS anzeigen"}));
   const kt=$("table",{style:"width:100%;margin-top:8px;border-collapse:collapse;font-variant-numeric:tabular-nums"});
   keyRows().forEach(([g,lo,hi])=>kt.append($("tr",{},$("td",{style:"padding:3px 4px"},$("span",{class:"note "+gClass(g),text:g})),$("td",{style:"text-align:right;padding:3px 4px",text:lo===hi?lo+" %":lo+" – "+hi+" %"}))));
   key.append(kt);root.append(key);
 }
 async function exportCsv(c){
-  const head=["Nr.","Name","Stunden","Punkte gesamt","Max. Punkte","Prozent","Ø (0-15)","Note","Ø Zeit","Ø Material","Ø Arbeit","Ø Sozial","Ø Mündlich"];
+  const head=["Nr.","Name","Stunden","Punkte gesamt","Max. Punkte","Prozent","Ø pro Stunde","Note SoLei","Zeit (Blatt)","Material (Blatt)","Arbeit (Blatt)","Sozial (Blatt)","Mündlich (Blatt)","Set-Punkte","Set %","Gesamt %","Gesamtnote"];
   const lines=[head];
   c.students.forEach((st,i)=>{const x=stats(c,st.id);
-    lines.push([i+1,st.name,x.n,x.t,x.n*15,x.pct==null?"":fmt(x.pct),x.avg==null?"":fmt(x.avg),x.grade,...CRIT.map(([k])=>x.n?fmt(x.sum[k]/x.n):"")])});
+    lines.push([i+1,st.name,x.n,x.t,x.tm,x.pct==null?"":fmt(x.pct),x.avg==null?"":fmt(x.avg),x.grade,...CRIT.map(([k])=>x.n?x.cat[k]:""),st.set??"",x.setPct==null?"":fmt(x.setPct),x.gpct==null?"":fmt(x.gpct),x.ggrade])});
   const csv="﻿"+lines.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\r\n");
   const name="Punktekonto_"+c.name.replace(/[^\wäöüÄÖÜß-]+/g,"_")+".csv";
   saveFile(name,csv,"text/csv;charset=utf-8");
@@ -348,21 +428,23 @@ async function exportXlsx(c,share){
     const X=await loadXlsx();
     const wb=X.utils.book_new();
     // 1) Übersicht
-    const ov=[["Nr.","Name","Stunden","Punkte","Max. Punkte","Prozent","Note","Ø Zeit","Ø Material","Ø Arbeit","Ø Sozial","Ø Mündlich"]];
+    const r1=v=>v==null?"":Math.round(v*10)/10;
+    const ov=[["Nr.","Name","Stunden","Punkte","Max. Punkte","SoLei %","Note SoLei","Zeit (Blatt)","Material (Blatt)","Arbeit (Blatt)","Sozial (Blatt)","Mündlich (Blatt)","Set-Punkte","Set max.","Set %","Gesamt %","Gesamtnote"]];
     c.students.forEach((st,i)=>{const x=stats(c,st.id);
-      ov.push([i+1,st.name,x.n,x.t,x.n*15,x.pct==null?"":Math.round(x.pct*10)/10,x.grade,...CRIT.map(([k])=>x.n?Math.round(x.sum[k]/x.n*10)/10:"")])});
-    const w1=X.utils.aoa_to_sheet(ov);w1["!cols"]=[{wch:5},{wch:26},{wch:9},{wch:8},{wch:12},{wch:9},{wch:7},{wch:9},{wch:11},{wch:9},{wch:9},{wch:11}];
+      ov.push([i+1,st.name,x.n,x.t,x.tm,r1(x.pct),x.grade,...CRIT.map(([k])=>x.n?x.cat[k]:""),(st.set==null||st.set==="")?"":(+st.set+(+st.bonus||0)),c.setMax||"",r1(x.setPct),r1(x.gpct),x.ggrade])});
+    ov.push([],[((c.wMode||"punkte")==="punkte"?"Gesamt nach Punkten (alle Punkte ÷ alle möglichen Punkte)":"Gewichtung: SoLei "+(c.wSolei??50)+" %, Set "+(100-(c.wSolei??50))+" %")+". Set-Punkte inkl. Zusatzpunkte. Notenschlüssel BFS."]);
+    const w1=X.utils.aoa_to_sheet(ov);w1["!cols"]=[{wch:5},{wch:26},{wch:9},{wch:8},{wch:12},{wch:9},{wch:10},{wch:9},{wch:11},{wch:9},{wch:9},{wch:11},{wch:10},{wch:9},{wch:8},{wch:10},{wch:11}];
     X.utils.book_append_sheet(wb,w1,"Übersicht");
     // 2) Stundenprotokoll (Summe pro Stunde)
     const ls=c.lessons.slice().sort((a,b)=>a.date.localeCompare(b.date));
     const pr=[["Name",...ls.map(l=>fmtDate(l.date)+l.date.slice(0,4)+(l.note?" "+l.note:""))]];
-    c.students.forEach(st=>pr.push([st.name,...ls.map(l=>{const s=sc(l,st.id);return s.abs?"fehlt":total(s)})]));
+    c.students.forEach(st=>pr.push([st.name,...ls.map(l=>{const s=sc(l,st.id);return s.abs?"krank":total(s,l)+"/"+lmax(l)})]));
     const w2=X.utils.aoa_to_sheet(pr);w2["!cols"]=[{wch:26},...ls.map(()=>({wch:12}))];
     X.utils.book_append_sheet(wb,w2,"Stunden (Summe)");
     // 3) Einzelwerte
-    const ed=[["Datum","Notiz","Name","Zeitmanagement","Material/Medien","Arbeitsergebnisse","Sozialkompetenz","Mündl. Beteiligung","Summe","Abwesend"]];
-    ls.forEach(l=>c.students.forEach(st=>{const s=sc(l,st.id);ed.push([l.date,l.note||"",st.name,s.z,s.m,s.a,s.s,s.b,total(s),s.abs?"ja":""])}));
-    const w3=X.utils.aoa_to_sheet(ed);w3["!cols"]=[{wch:11},{wch:18},{wch:26},{wch:15},{wch:15},{wch:17},{wch:15},{wch:17},{wch:8},{wch:9}];
+    const ed=[["Datum","Thema","Name","Zeitmanagement","Material/Medien","Arbeitsergebnisse","Sozialkompetenz","Mündl. Beteiligung","Summe","Max.","Krank","Notiz"]];
+    ls.forEach(l=>c.students.forEach(st=>{const s=sc(l,st.id),ks=critsOf(l);ed.push([l.date,l.note||"",st.name,...CRIT.map(([k])=>ks.includes(k)?s[k]:""),s.abs?"":total(s,l),lmax(l),s.abs?"ja":"",(l.notes||{})[st.id]||""])}));
+    const w3=X.utils.aoa_to_sheet(ed);w3["!cols"]=[{wch:11},{wch:18},{wch:26},{wch:15},{wch:15},{wch:17},{wch:15},{wch:17},{wch:8},{wch:6},{wch:7},{wch:40}];
     X.utils.book_append_sheet(wb,w3,"Einzelwerte");
     const buf=X.write(wb,{type:"array",bookType:"xlsx"});
     const name="Punktekonto_"+c.name.replace(/[^\wäöüÄÖÜß-]+/g,"_")+"_"+todayStr()+".xlsx";
@@ -378,39 +460,63 @@ function viewKlasse(root){
   if(ids.length)root.append($("div",{class:"bar"},classPicker()));
   // neue Klasse
   const nn=$("input",{type:"text",class:"grow",placeholder:"Klasse, z. B. 8b"});
-  const ns=$("input",{type:"text",class:"grow",placeholder:"Fach",value:"Mathematik"});
+  const ns=$("input",{type:"text",class:"grow",placeholder:"Fach, z. B. GPU",value:""});
   root.append($("h2",{text:"Neue Klasse"}),$("div",{class:"bar"},nn,ns,$("button",{class:"primary",text:"Anlegen",onclick:()=>{
     const name=nn.value.trim();if(!name)return;
     const k={id:uid(),name,subject:ns.value.trim(),students:[],lessons:[]};classes[k.id]=k;ui.classId=k.id;ui.lessonId=null;touch(k.id);saveUi();render()}})));
   if(!c)return;
-  root.append($("h2",{text:"Lernende – "+c.name}));
-  const ta=$("textarea",{placeholder:"Namen einfügen, einer pro Zeile (z. B. aus Excel oder der Klassenliste)"});
+  root.append($("h2",{text:"Lernende – "+c.name}),
+    $("p",{class:"muted",text:"Datenschutz: Bitte nur Kürzel eintragen (z. B. „AK“ oder Vorname + Initial), keine vollen Namen."}));
+  const ta=$("textarea",{placeholder:"Kürzel einfügen, eines pro Zeile"});
   root.append(ta,$("div",{class:"bar",style:"margin-top:8px"},$("button",{class:"primary",text:"Hinzufügen",onclick:()=>{
     const names=ta.value.split(/\r?\n/).map(s=>s.replace(/^\s*\d+[.)]?\s+/,"").trim()).filter(Boolean);
-    names.forEach(n=>c.students.push({id:uid(),name:n}));
+    names.forEach(n=>c.students.push({id:uid(),name:n,mod:Date.now()}));
     if(names.length){touch(c.id);render()}}})));
   const list=$("div",{class:"card"});
   if(!c.students.length)list.append($("div",{class:"muted",text:"Noch niemand angelegt."}));
   c.students.forEach((st,i)=>{
     const del=$("button",{class:"danger",text:"✕",title:"Entfernen"});
-    armed(del,"",()=>{c.students.splice(i,1);c.lessons.forEach(l=>{if(l.scores)delete l.scores[st.id]});touch(c.id);render()});
+    armed(del,"",()=>{c.students.splice(i,1);(c.del=c.del||[]).push(st.id);c.lessons.forEach(l=>{if(l.scores)delete l.scores[st.id]});touch(c.id);render()});
     list.append($("div",{class:"li"},$("span",{class:"muted",text:(i+1)+"."}),
-      $("input",{type:"text",class:"grow",value:st.name,onchange:e=>{st.name=e.target.value.trim()||st.name;touch(c.id)}}),del));
+      $("input",{type:"text",class:"grow",value:st.name,onchange:e=>{st.name=e.target.value.trim()||st.name;touch(c.id,st)}}),del));
   });
   root.append(list);
+  // Set-Punkte und Gewichtung
+  root.append($("h2",{text:"Set-Punkte und Gewichtung"}),
+    $("p",{class:"muted",text:"Am Ende der Einheit die Set-Summe vom Papier-Punktekonto eintragen (ohne deine SoLei-Punkte, die zählt die App selbst) und die Zusatzpunkte fürs Helfen (0 bis 4)."}));
+  const mode=$("select",{onchange:e=>{c.wMode=e.target.value;touch(c.id);render()}},
+    [["punkte","Gesamt nach Punkten (wie auf dem Blatt)"],["fest","Feste Gewichtung in Prozent"]].map(([v,tx])=>$("option",{value:v,selected:(c.wMode||"punkte")===v?"selected":false,text:tx})));
+  root.append($("div",{class:"bar"},mode));
+  const wIn=$("input",{type:"number",min:0,max:100,step:5,value:c.wSolei??50,style:"width:90px",onchange:e=>{const v=Math.max(0,Math.min(100,+e.target.value||0));c.wSolei=v;wOut.textContent="Set: "+(100-v)+" %";touch(c.id)}});
+  const wOut=$("span",{class:"muted",text:"Set: "+(100-(c.wSolei??50))+" %"});
+  const mIn=$("input",{type:"number",min:0,step:1,value:c.setMax??"",placeholder:"z. B. 70",style:"width:110px",onchange:e=>{const v=+e.target.value;c.setMax=v>0?v:null;touch(c.id)}});
+  if((c.wMode||"punkte")==="fest")root.append($("div",{class:"bar"},$("label",{class:"muted",text:"SoLei-Anteil in %"}),wIn,wOut));
+  root.append($("div",{class:"bar"},$("label",{class:"muted",text:"Höchstpunkte Set"}),mIn));
+  root.append($("div",{class:"bar"},$("label",{class:"muted",text:"Blatt-Punkte je SoLei-Kategorie"}),
+    $("input",{type:"number",min:1,step:1,value:c.catPts||6,style:"width:90px",onchange:e=>{const v=Math.round(+e.target.value);c.catPts=v>0?v:6;touch(c.id)}}),
+    $("span",{class:"muted",text:"(5 Kategorien; die App rechnet deine 0–3-Werte darauf um)"})));
+  if(c.students.length){
+    const sl=$("div",{class:"card"});
+    c.students.forEach(st=>sl.append($("div",{class:"li"},$("span",{class:"grow",text:st.name}),
+      $("input",{type:"number",inputmode:"decimal",min:0,step:0.5,value:st.set??"",placeholder:"Set",style:"width:100px",onchange:e=>{
+        const v=e.target.value.trim();st.set=v===""?null:Math.max(0,+v);touch(c.id,st)}}),
+      $("input",{type:"number",inputmode:"numeric",min:0,max:4,step:1,value:st.bonus||"",placeholder:"+ Zusatz",title:"Zusatzpunkte fürs Helfen (0–4)",style:"width:110px",onchange:e=>{
+        const v=Math.round(+e.target.value||0);st.bonus=Math.max(0,Math.min(4,v));e.target.value=st.bonus||"";touch(c.id,st)}}))));
+    root.append(sl);
+  }
   root.append($("h2",{text:"Klasse bearbeiten"}));
   root.append($("div",{class:"bar"},
     $("input",{type:"text",class:"grow",value:c.name,onchange:e=>{c.name=e.target.value.trim()||c.name;touch(c.id)}}),
     $("input",{type:"text",class:"grow",value:c.subject||"",placeholder:"Fach",onchange:e=>{c.subject=e.target.value.trim();touch(c.id)}})));
   root.append($("h2",{text:"Datensicherung & Übertragung"}),
-    $("p",{class:"muted",text:"Die Daten liegen nur auf diesem Gerät. Zum Übertragen auf PC oder anderes Handy: Sicherungsdatei senden und dort einspielen. Pro Klasse gilt der neuere Stand."}));
+    $("p",{class:"muted",text:"Die Daten liegen nur auf diesem Gerät. Zum Übertragen auf PC oder Handy: Sicherungsdatei senden und dort einspielen. Beim Einspielen wird abgeglichen: Je Stunde und je Person gilt der neuere Stand, nichts wird komplett überschrieben."}));
   const fin=$("input",{type:"file",accept:".json,application/json",class:"hidden",onchange:async e=>{
     const f=e.target.files[0];if(!f)return;
     try{mergeImport(JSON.parse(await f.text()))}catch(err){setStatus("Datei nicht lesbar")}e.target.value=""}});
   const jsonStr=()=>JSON.stringify({v:1,classes},null,1);
   root.append($("div",{class:"bar"},fin,
-    $("button",{class:"primary",text:"Sicherung senden …",onclick:()=>shareFile("SoLei_Sicherung_"+todayStr()+".json",jsonStr(),"application/json")}),
-    $("button",{text:"Sicherung speichern",onclick:()=>saveFile("SoLei_Sicherung_"+todayStr()+".json",jsonStr(),"application/json")}),
+    $("button",{class:"primary",text:"Sicherung senden …",onclick:()=>backupNow(false)}),
+    $("button",{text:"Sicherung speichern",onclick:()=>backupNow(true)}),
     $("button",{text:"Sicherung einspielen",onclick:()=>fin.click()})));
   if(window.showSaveFilePicker){
     const box=$("div",{class:"card"},$("b",{text:"Automatisch in Datei auf dem Computer sichern"}));
@@ -443,9 +549,11 @@ function render(){
   document.getElementById("title").textContent=c?"SoLei · "+c.name+(c.subject?" · "+c.subject:""):"SoLei-Punktekonto";
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===ui.tab));
   if(ui.tab==="uebersicht")viewUebersicht(root);else if(ui.tab==="klasse")viewKlasse(root);else viewStunde(root);
-  if(!classes[ui.classId]&&!Object.keys(classes).length&&ui.tab!=="klasse"){}
+  updBanner();
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{ui.tab=b.dataset.tab;saveUi();render();scrollTo(0,0)}));
+document.getElementById("dslist").append(...DSLIST.map(x=>$("option",{value:x})));
+document.getElementById("bakbtn").addEventListener("click",()=>backupNow(false));
 init();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();

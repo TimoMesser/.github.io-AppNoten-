@@ -1,11 +1,35 @@
 SoLei-Punktekonto – eigenständige App (ohne Server, ohne Cloud)
 
+NEU IN DIESER VERSION
+- Sicherungserinnerung: Gelber Hinweis oben, solange Änderungen nicht gesichert sind.
+  "Jetzt sichern" öffnet das Teilen-Menü (z. B. OneDrive). Dateiname mit Datum und Uhrzeit.
+- Neue Stunde: 2 SoLei-Kategorien auswählen (Vorschlag: bisher am seltensten bewertet).
+  Alle starten mit 3 Punkten, Antippen zieht 1 Punkt ab. Umrechnung auf 6 Blatt-Punkte je
+  Kategorie über alle Stunden, in denen die Kategorie bewertet wurde.
+- "krank": Stunde zählt für diese Person nicht, kein Punktabzug.
+- "Notiz": kurzes Feld je Person und Stunde. Erscheint in der Übersicht und im Excel.
+- Sicherung einspielen gleicht jetzt ab (je Stunde und je Person gilt der neuere Stand).
+  So können Handy (Stunden) und PC (Set-Punkte) parallel genutzt werden.
+- Notenschlüssel der BFS-Klassen (94-100 % = 1, 89-93 % = 1,3 ... 0-23 % = 6).
+- Set-Punkte: Unter "Klasse" die Höchstpunkte des Sets (70 = alle Blatt-Punkte ohne SoLei) und je Lernendem die Set-Summe
+  vom Papier-Punktekonto eintragen, dazu Zusatzpunkte fürs Helfen (0 bis 4).
+  Die Übersicht zeigt SoLei %, Set %, Gesamt % und Gesamtnote.
+  Gesamt standardmäßig "nach Punkten" wie auf dem Blatt (alle Punkte / alle möglichen Punkte),
+  alternativ feste Gewichtung in Prozent.
+- SoLei auf dem Blatt: Die App rechnet die 0-3-Werte je Kategorie auf Blatt-Punkte um
+  (Standard 6 je Kategorie, also 30 SoLei + 70 Blatt = 100). Antippen einer Person in der
+  Übersicht zeigt z. B. "5 / 6" zum Übertragen. Excel enthält diese Werte ebenfalls.
+- "Rückgängig" in der Stunde, Rückfrage bei "Alle auf Standard".
+- Neue Stunde schlägt DS 1 bis 6 der Einheit "Mängel" als Notiz vor.
+- Beamer-Ansicht in der Übersicht: Kürzel mit Fortschrittsbalken, ohne Noten.
+- Hinweis: Bitte nur Kürzel statt voller Namen eintragen.
+
 DATENSCHUTZ
 - Die App besteht nur aus diesen Dateien. Sie sendet keine Daten ins Internet.
 - Alle Eingaben werden ausschließlich im Browser-Speicher DEINES Geräts abgelegt.
-- Übertragung auf den PC / Weitergabe: "Klasse" -> "Sicherung senden …" (E-Mail, Messenger,
-  AirDrop, Nearby Share, USB ...) und am Zielgerät "Sicherung einspielen". Pro Klasse gilt der
-  neuere Stand - bitte nicht gleichzeitig auf zwei Geräten dieselbe Klasse ändern.
+- Übertragung auf den PC: "Klasse" -> "Sicherung senden …" an einen von der Schule
+  freigegebenen Speicher (z. B. dienstliche Cloud) und am PC "Sicherung einspielen".
+  Schülerdaten und Notizen NICHT in ein GitHub-Repository legen. GitHub nur für den Programmcode.
 - Am PC (Chrome/Edge) kann unter "Klasse" eine Datei gewählt werden, in die jede Änderung
   automatisch geschrieben wird (z. B. in einem Ordner der Schul-Cloud).
 - Für Auswertungen: "Übersicht" -> "Excel speichern" bzw. "Excel senden …".
